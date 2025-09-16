@@ -1,0 +1,42 @@
+version: "3.8"
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    environment:
+      - QDRANT__LOG_LEVEL=info
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  embedder:
+    build: ./embedder
+    depends_on:
+      - qdrant
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  backend:
+    build: ./server
+    depends_on:
+      - qdrant
+      - redis
+      - embedder
+    ports:
+      - "3000:3000"
+    environment:
+      - QDRANT_URL=http://qdrant:6333
+      - REDIS_URL=redis://redis:6379
+      - EMBEDDER_URL=http://embedder:8000/embed
+      - GEMINI_API_KEY=${GEMINI_API_KEY} # set locally in .env or environment
+    restart: unless-stopped
+
+volumes:
+  qdrant_storage:
+
